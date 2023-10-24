@@ -1,0 +1,14 @@
+I might come back and revise this at a later date, but for now I'm going to the [Wikiversity article](https://en.wikiversity.org/wiki/Reed%E2%80%93Solomon_codes_for_coders#Finite_field_arithmetic) to get a basic understanding of the characteristic 2 Galois Fields and how to construct them as that was what I used.
+
+Instead I'll be discussing implementation details that are different from the norm and why I did it that way.
+
+## Primitive Polynomial
+We choose the primitive polynomial with the lowest Hamming weight (bits set/terms) and degree (not counting the highest term/bit since that must be set by definition). This isn't necessarily something out of the ordinary as most implementations probably do this but there is additional reasoning behind this choice that isn't required by software look up table based implementations and was not mentioned in any examples I saw. Doing this simplifies parallel modular reduction calculations in the case that one actually performs long field multiplication as opposed to a log lookup, add, exponent lookup. It's especially efficient in the case that only bits 0 and 1 are set.
+
+## Primitive Element
+Sometimes referred to as &alpha or the generator of the field. We choose 2, which is again standard but also not typically discussed. It's the easiest one to construct the log and exponent lookup tables with and the only one shared by all characteristic 2 fields.
+
+## Packed Polynomials
+The polynomials in my implementation consist of multiple symbols worth of terms packed end to end such that there are no unused bits between them. The lowest order terms are in the least significant bits with increasing order terms in increasingly significant bits. In practice this means that if you use printf() to print a gf8_poly value in octal (%o) or a gf16_poly value in hexadecimal (%llX), each digit will correspond to a symbol with the right most being the degree 0 aka constant term. This term order means that indexing an individual term is always (poly >> (term_order * symbol_size)) & symbol_mask. In practice this indexing is always done in terms of symbol size to avoid frequently multiplying by the symbol size.
+
+The benefits of this are that whole Reed-Solomon polynomial blocks for GF(8) and GF(16) can be packed into a single uint32 and uint64 respectively and easily passed on the stack and many of the most frequently used math operations can be applied to the whole block at once. Additionally, Reed-Solomon encoding and decoding of arbitrary data is simplified because the regardless of the data being split across several symbols, it's still physically contiguous and doesn't require padding be inserted or removed at either end.
